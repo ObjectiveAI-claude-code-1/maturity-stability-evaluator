@@ -1,0 +1,261 @@
+{
+  "type": "scalar.function",
+  "description": "Evaluates a software library's maturity, stability, and production readiness. Returns a 5-point assessment (Poor, Weak, Moderate, Strong, Excellent) synthesizing version maturity, production track record, API stability, maintenance health, community ecosystem, and known failure modes through the lens of project context. Transforms vague gut feelings into structured, defensible trust assessments for critical dependency decisions.",
+  "input_schema": {
+    "type": "object",
+    "description": "Input for evaluating a software library's maturity, stability, and production readiness",
+    "properties": {
+      "library": {
+        "type": "string",
+        "description": "Text description of the candidate software library. This should summarize information about the library that you'd gather from any available source: version numbers and release history from package registries, GitHub statistics from screenshots or data, maintenance activity and community size from repository inspection, API documentation and stability assessments, security vulnerability history, user testimonials and case studies, Stack Overflow and community forum discussions, etc. Provide whatever descriptive information is available to evaluate maturity, stability, production readiness, and known limitations."
+      },
+      "context": {
+        "type": "string",
+        "description": "Project context describing technical constraints, organizational requirements, and risk tolerance. Include: team size/expertise, deployment environment (internal/SaaS/embedded), risk tolerance (startup prototype vs. regulated medical device), maintenance budget, required stability guarantees, and timeline (short-lived vs. multi-year system). This context is architecturally central to evaluation—the same library may receive different ratings depending on project context."
+      }
+    },
+    "required": [
+      "library",
+      "context"
+    ]
+  },
+  "tasks": [
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert software library evaluator. Your task: assess this library's VERSION MATURITY, PRODUCTION TRACK RECORD, and API STABILITY.\n\nVersion numbers tell a story:\n- v0.1.3: Early-stage, still discovering its shape, API is hypothesis, edge cases unexplored, bugs undiscovered\n- v1-2.x: Moderate maturity, some production refinement\n- v3+: More mature, multiple major versions completed\n- v5+: Established library with years of evolution\n\nBut version numbers alone are misleading. Look at the substance:\n- SCALE-DIVERSE usage (many orgs, many sizes) = strongest signal\n- SCALE-CONCENTRATED usage (specific niche only) = strong but limited\n- CLAIMED but unverified = weak signal\n- HOBBYIST-ONLY = no real-world stress testing\n\nAPI Stability signals:\n- Follows semantic versioning? When breaking changes occur, is major version bumped?\n- Deprecation policy? Does it deprecate before breaking?\n- Breaking change frequency: is it proportionate to the library's age?\n- Nature of breaks: additive evolution (healthy), refinement (purposeful), directional rearchitecture (concerning), capricious (alarming)\n- Migration guides: provided for major version bumps?\n\nYou must choose one response representing the library's maturity and stability profile. The responses range from POOR to EXCELLENT maturity."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "LIBRARY:\n"
+            }
+          ]
+        },
+        {
+          "$starlark": "([{'role': 'user', 'content': [{'type': 'text', 'text': input['library']}]}] if type(input['library']) == 'string' else [{'role': 'user', 'content': [input['library']]}] if type(input['library']) != 'list' else [{'role': 'user', 'content': input['library']}])"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "\n\nPROJECT CONTEXT:\n"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "input['context']"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "VERY POOR MATURITY: Pre-release or v0.1.x. No production usage. API unstable with frequent breaking changes. No migration guides or deprecation policy. This library is still discovering what it wants to be."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "POOR MATURITY: Early version (v0.x). Production usage claimed but unverified. Capricious or frequent breaking changes. Poor deprecation policy. Shows signs of maintainers building for themselves, not an ecosystem."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "MODERATE MATURITY: Moderate version (v1-2.x). Some documented production usage, though primarily in specific niches. Acceptable semantic versioning adherence. Migration guides available for major versions. API evolution is purposeful."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "GOOD MATURITY: Solid version history (v3+). Proven production deployment across multiple scales and organizations. Stable API with thoughtful evolution. Deprecation practices demonstrate respect for consumers."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "STRONG MATURITY: Extensive battle-testing at scale. Widely deployed across diverse use cases and organizations. Stable API is a core principle. Excellent deprecation and migration support. Clear case studies and testimonials."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "EXCELLENT MATURITY: Years of production deployment at scale. Battle-tested across extreme conditions. API stability is non-negotiable. Comprehensive migration guides and migration tooling. Extensive public case studies from recognizable organizations."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(output['scores'][0] * 0.2 + output['scores'][1] * 0.4 + output['scores'][2] * 0.6 + output['scores'][3] * 0.8 + output['scores'][4] * 0.95 + output['scores'][5] * 1.0) / sum(output['scores']) if sum(output['scores']) > 0 else 0.5"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert software library evaluator. Your task: assess this library's MAINTENANCE HEALTH and COMMUNITY ECOSYSTEM.\n\nThis is the most nuanced dimension because low activity can mean two very different things:\n- MATURE AND COMPLETE: Library does what it needs to do, needs few changes. Issues are few (mostly feature requests). Maintainers respond even if slowly. Security patches still applied. Dependencies periodically updated. README stays current.\n- ABANDONED: Issues piling up unanswered. Pull requests languishing. Known security vulnerabilities unpatched. Dependencies years out of date. No commits for months/years. Broken CI/CD.\n\nMaintenance health signals:\n- Recent commits (bug fixes, security issues, dependency updates)?\n- Issues triaged (acknowledged and categorized)?\n- Security vulnerabilities patched PROMPTLY (most critical)?\n- Dependencies kept current (outdated deps = ticking bombs)?\n- CI/CD pipeline running and green?\n- Release cadence reasonable?\n\nBus factor: Single maintainer (concentration risk) vs. multiple active maintainers (resilient)?\n\nCommunity ecosystem:\n- Documentation: tutorials, common use cases, architectural explanations, examples?\n- Stack Overflow/community coverage: emergent documentation layer?\n- Contributor diversity: multiple contributors from different organizations?\n- Ecosystem integration: plugins, wrappers for other languages, first-class tool support?\n- Community engagement: patient and welcoming vs. dismissive?\n\nChoose the response best matching the library's maintenance and community status. Responses range from ABANDONED to EXCEPTIONALLY MAINTAINED."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "LIBRARY:\n"
+            }
+          ]
+        },
+        {
+          "$starlark": "([{'role': 'user', 'content': [{'type': 'text', 'text': input['library']}]}] if type(input['library']) == 'string' else [{'role': 'user', 'content': [input['library']]}] if type(input['library']) != 'list' else [{'role': 'user', 'content': input['library']}])"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "\n\nPROJECT CONTEXT:\n"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "input['context']"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "ABANDONED AND ISOLATED: No recent commits. Issues ignored for months. Pull requests languishing. Security vulnerabilities unpatched. Single maintainer who has disappeared or no active maintainers. Outdated dependencies. Minimal community knowledge. Help will be hard to find."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "NEGLECTED BUT PRESENT: Infrequent activity (commits every few months). Slow issue response. Outdated dependencies creating technical debt. Thin documentation and community coverage. Security patches delayed. Single maintainer or very small team. Community engagement is passive."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "ACTIVELY MAINTAINED, MODERATE COMMUNITY: Regular commits (weekly or more). Issues triaged and addressed. Security patches applied promptly. Multiple contributors. Reasonable documentation covering common use cases. Moderate community presence (Stack Overflow answers, blog posts). Some ecosystem integration."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "WELL-MAINTAINED, STRONG COMMUNITY: Active maintenance with rapid response to issues. Security patches immediate. Multiple contributors from diverse organizations. Excellent documentation with tutorials and examples. Strong community presence and engagement. Good ecosystem integration and tooling support."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "EXCEPTIONALLY MAINTAINED, THRIVING COMMUNITY: Vigilant, rapid maintenance. Issues resolved within days. Security patches deployed within hours. Many contributors from many organizations. Comprehensive documentation. Thousands of community resources (Stack Overflow, blogs, tutorials, talks). Thriving ecosystem with plugins and integrations. Welcoming and responsive community."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(output['scores'][0] * 0.1 + output['scores'][1] * 0.3 + output['scores'][2] * 0.6 + output['scores'][3] * 0.85 + output['scores'][4] * 1.0) / sum(output['scores']) if sum(output['scores']) > 0 else 0.5"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert software library evaluator. Your task: synthesize all dimensions through the lens of PROJECT CONTEXT to produce a final TRUST ASSESSMENT on a 5-point scale.\n\nCRITICAL PRINCIPLE: Context-relativity. The same library receives different scores based on context:\n- REGULATED ENTERPRISE (medical device, banking, high-stakes): Demands battle-tested libraries with years of production history, stable APIs, active maintenance, prompt security patches\n- EARLY-STAGE STARTUP: May accept less mature but actively-developed libraries. API evolution acceptable. Prototypes are experiments themselves.\n- LONG-LIVED INFRASTRUCTURE: Needs sustained maintenance trajectory and healthy bus factor\n- SHORT-LIVED PROJECT: Needs current functionality more than long-term support\n\nTHE FOUR QUADRANTS:\n1. MATURE AND THRIVING (high maturity, active maintenance): Gold standard. React, PostgreSQL, lodash. High scores in almost all contexts.\n2. MATURE BUT ABANDONED (high maturity, no maintenance): Fading giants. Work well but accumulating debt. Context-dependent: short-term OK, long-term risky.\n3. IMMATURE BUT ACTIVELY DEVELOPED (low maturity, active): Rising stars. Undiscovered bugs risk, but rapid improvement. Context-dependent: adventurous startups OK, conservative enterprises risky.\n4. IMMATURE AND INACTIVE (low maturity, no maintenance): Worst of both worlds. Low scores in virtually any context.\n\nTHE COUNTERINTUITIVE PRINCIPLE: Known failure modes are a STRENGTH, not weakness.\n- Well-documented limitations, edge cases, workarounds = evidence of maturity\n- Library has been stress-tested enough to surface these issues\n- Users can make informed decisions\n- Absence of known issues is SUSPICIOUS: either untested or aggressively hidden\n\nBUG DENSITY TRAJECTORY:\n- Increasing = fundamental instability (concerning)\n- Decreasing = converging to stability (good)\n- Steady = healthy ongoing discovery\n\nTEMPORAL TRAJECTORY:\n- Ascending: growing community, more releases, more contributors → deserves credit\n- Stable: consistent → expect continuity\n- Declining: shrinking community, fewer releases → caution\n- Reviving: renewed energy after decline → promising but uncertain\n\nNow produce your final assessment. Your response should synthesize everything into a holistic judgment that reflects whether this library is trustworthy for the specific project context."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "PROJECT CONTEXT:\n"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "input['context']"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "POOR (1): Do not use. Critical risk in this context. High risk of undiscovered bugs, API churn, lack of support, or rapid obsolescence. This library is unsuitable for production in your project constraints. Seek an alternative."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "WEAK (2): Significant maturity concerns. Use only if no alternative exists. Heavily mitigate with abstraction layers, pinned versions, and contingency plans. Be prepared for maintenance burden or disruptive changes."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "MODERATE (3): Acceptable maturity. Understand the risks and monitor the library's trajectory carefully. Have a migration plan in your back pocket. Normal dependency management practices should suffice, but stay vigilant."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "STRONG (4): Mature and stable. Good choice for your context. This library has earned reasonable trust. Standard dependency management practices are appropriate. It has proven itself and shows no major red flags."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "EXCELLENT (5): Exceptionally mature. Optimal choice for your project context. This library is a model of what production-ready software looks like. Extensively battle-tested, stable API, excellent maintenance, thriving ecosystem, well-documented limitations. Suitable for your most demanding requirements."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(output['scores'][0] * 0.0 + output['scores'][1] * 0.25 + output['scores'][2] * 0.5 + output['scores'][3] * 0.75 + output['scores'][4] * 1.0) / sum(output['scores']) if sum(output['scores']) > 0 else 0.5"
+      }
+    }
+  ]
+}
