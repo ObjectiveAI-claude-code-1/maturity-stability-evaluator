@@ -1,6 +1,6 @@
 {
   "type": "scalar.function",
-  "description": "Evaluates a software library's maturity, stability, and production readiness. Returns a 5-point assessment (Poor, Weak, Moderate, Strong, Excellent) synthesizing version maturity, production track record, API stability, maintenance health, community ecosystem, and known failure modes through the lens of project context. Transforms vague gut feelings into structured, defensible trust assessments for critical dependency decisions.",
+  "description": "Evaluates software library maturity, stability, and production readiness. Synthesizes version maturity, production track record, API stability, maintenance health, community, and known failure modes through project context. Returns 5-point assessment: Poor (1), Weak (2), Moderate (3), Strong (4), Excellent (5).",
   "input_schema": {
     "type": "object",
     "description": "Input for evaluating a software library's maturity, stability, and production readiness",
